@@ -123,7 +123,7 @@
     }
     .footer-note {
       font-size: 0.75rem;
-      color: #777;
+      color: #666;
       margin-top: 0.75rem;
       line-height: 1.3;
     }
@@ -236,15 +236,16 @@
     }
 
     function solveSalePrice(target, inputs) {
-      const minimum = calculateForSalePrice(0, inputs).netProceeds;
+      const zeroSale = calculateForSalePrice(0, inputs);
+      if (target <= zeroSale.netProceeds) return zeroSale;
       const maximum = calculateForSalePrice(MAX_MONEY_CENTS, inputs).netProceeds;
-      if (target < minimum || target > maximum) {
-        throw new Error(`Target cash proceeds must be between ${formatMoney(minimum)} and ${formatMoney(maximum)} for these inputs.`);
+      if (target > maximum) {
+        throw new Error(`Target cash proceeds cannot exceed ${formatMoney(maximum)} for these inputs.`);
       }
 
       // Rounded commission rises by at most one cent per cent of sale price.
       // Cash proceeds are monotonic even at 100% commission.
-      let low = 0;
+      let low = 1;
       let high = MAX_MONEY_CENTS;
       while (low < high) {
         const mid = Math.floor((low + high) / 2);
