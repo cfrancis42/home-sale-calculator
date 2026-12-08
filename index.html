@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       margin: 0;
@@ -67,12 +68,7 @@
       border-color: #2563eb;
       box-shadow: 0 0 0 1px rgba(37,99,235,0.3);
     }
-    .note {
-      font-size: 0.75rem;
-      color: #666;
-      margin-top: -0.3rem;
-      margin-bottom: 0.5rem;
-    }
+    #error { color: #b91c1c; }
     .results {
       margin-top: 1rem;
       padding: 0.9rem;
@@ -127,7 +123,7 @@
     }
     .footer-note {
       font-size: 0.75rem;
-      color: #777;
+      color: #666;
       margin-top: 0.75rem;
       line-height: 1.3;
     }
@@ -136,275 +132,202 @@
 <body>
   <div class="app">
     <h1>Home Sale Net Proceeds Calculator</h1>
-<p class="description">
-  Quickly estimate your net proceeds after commission, closing costs, and taxes.
-  For a primary home, set depreciation to 0 and adjust state rates as needed.
-</p>
+    <p class="description">Estimate cash proceeds before income taxes and gain or loss before tax adjustments.</p>
 
     <div class="section-title">Inputs</div>
     <div class="grid">
+      <label for="adjustedBasis">Adjusted basis (required)</label>
+      <input id="adjustedBasis" type="number" min="0" step="0.01" required>
 
-  <label for="purchasePrice">Purchase price for home</label>
-  <input id="purchasePrice" type="number" step="100">
+      <label for="commissionPct">Commission rate (%)</label>
+      <input id="commissionPct" type="number" min="0" max="100" step="0.01" value="0">
 
-  <label for="improvements">Improvements</label>
-  <input id="improvements" type="number" value="0" step="100">
+      <label for="sellingCosts">Other selling costs</label>
+      <input id="sellingCosts" type="number" min="0" step="0.01" value="0">
 
-  <label for="depreciation">Depreciation taken (0 for primary)</label>
-  <input id="depreciation" type="number" value="0" step="100">
+      <label for="eligibleCosts">Eligible portion of other selling costs</label>
+      <input id="eligibleCosts" type="number" min="0" step="0.01" value="0" aria-describedby="costNote">
 
-  <label for="commissionPct">Commission rate (%)</label>
-  <input id="commissionPct" type="number" value="0" step="0.1">
+      <label for="payoff">Mortgage and other debt payoff</label>
+      <input id="payoff" type="number" min="0" step="0.01" value="0">
 
-  <label for="closingCosts">Closing costs (+ / −)</label>
-  <input id="closingCosts" type="number" value="0" step="100">
+      <label for="salePrice">Offer / sale price</label>
+      <input id="salePrice" type="number" min="0" step="0.01">
 
-  <label for="salePrice">Offer / sale price</label>
-  <input id="salePrice" type="number" step="500">
-
-  <label for="fedCgPct">Federal capital gains rate (%)</label>
-  <input id="fedCgPct" type="number" value="15" step="0.1">
-
-  <label for="fedRecapPct">Federal recapture rate (%)</label>
-  <input id="fedRecapPct" type="number" value="25" step="0.1">
-
-  <div>
-    <label for="statePct">State tax rate (%)</label>
-    <div class="note">
-      Example: SC primary ~4%, SC non-primary ~6%.<br>
-      For other states, look up your state rate.
+      <label for="targetNet">Target cash proceeds before income taxes</label>
+      <input id="targetNet" type="number" step="0.01">
     </div>
-  </div>
-  <input id="statePct" type="number" step="0.1">
+    <p class="footer-note" id="costNote">Enter your adjusted basis and eligible costs. Blank commission, selling cost, and payoff inputs count as zero. Commission and eligible selling costs reduce the amount realized for gain or loss. All selling costs and debt payoff reduce cash proceeds.</p>
 
-  <label for="targetNet">Target net profit (after tax &amp; fees)</label>
-  <input id="targetNet" type="number" step="500">
-</div>
     <div class="btn-row">
       <button class="primary" id="calcBtn">Calculate Net Proceeds</button>
-      <button class="secondary" id="solveBtn">Solve Sale Price for Target Net</button>
+      <button class="secondary" id="solveBtn">Solve Sale Price for Target</button>
       <button class="secondary" id="resetBtn">Clear All</button>
     </div>
+    <p id="error" role="alert" hidden></p>
 
-    <div class="results" id="resultsBox" style="display:none">
+    <div class="results" id="resultsBox" aria-live="polite" hidden>
       <div class="results-row">
-        <span class="label">Adjusted basis (purchase + improvements − depreciation)</span>
-        <span class="value" id="adjBasisOut"></span>
-      </div>
-      <div class="results-row">
-        <span class="label">Total gain (sale − basis)</span>
-        <span class="value" id="gainOut"></span>
-      </div>
-      <div class="results-row">
-        <span class="label">Depreciation recapture base</span>
-        <span class="value" id="depBaseOut"></span>
-      </div>
-      <div class="results-row">
-        <span class="label">Taxable capital gain (gain − depreciation)</span>
-        <span class="value" id="taxableGainOut"></span>
-      </div>
-      <div class="results-row">
-        <span class="label">Federal recapture tax</span>
-        <span class="value" id="recapTaxOut"></span>
-      </div>
-      <div class="results-row">
-        <span class="label">Federal capital gains tax</span>
-        <span class="value" id="fedCgTaxOut"></span>
-      </div>
-      <div class="results-row">
-        <span class="label">State tax</span>
-        <span class="value" id="stateTaxOut"></span>
+        <span class="label">Sale price</span>
+        <span class="value" id="salePriceOut"></span>
       </div>
       <div class="results-row">
         <span class="label">Commission</span>
         <span class="value" id="commissionOut"></span>
       </div>
       <div class="results-row">
-        <span class="label">Closing costs</span>
-        <span class="value" id="closingOut"></span>
+        <span class="label">Amount realized after eligible selling expenses</span>
+        <span class="value" id="amountRealizedOut"></span>
       </div>
       <div class="results-row">
-        <span class="label">Total tax + fees</span>
-        <span class="value" id="totalFeesOut"></span>
+        <span class="label">Gain or loss before tax adjustments</span>
+        <span class="value" id="gainOut"></span>
+      </div>
+      <div class="results-row">
+        <span class="label">Cash proceeds before debt payoff and income taxes</span>
+        <span class="value" id="cashBeforePayoffOut"></span>
       </div>
       <div class="results-row highlight">
-        <span class="label">Net proceeds after tax &amp; fees</span>
+        <span class="label">Cash proceeds after debt payoff, before income taxes</span>
         <span class="value" id="netProceedsOut"></span>
       </div>
-      <div class="results-row highlight" id="diffRow">
-        <span class="label">Difference from target net</span>
+      <div class="results-row highlight" id="diffRow" hidden>
+        <span class="label">Difference from target cash proceeds</span>
         <span class="value" id="diffOut"></span>
       </div>
     </div>
 
-    <div class="footer-note">
-      This tool is for rough estimating only and is not tax advice. Actual tax
-      treatment can vary based on your full situation; talk with a tax professional
-      before making decisions.
-    </div>
-
-    <div class="footer-note">
-      Tip: On your phone, use “Add to Home Screen” from your browser’s share/menu
-      to save this as an app-like shortcut.
-    </div>
+    <p class="footer-note">Taxable gain, income taxes, and after-tax cash proceeds are unavailable. The calculator does not determine exclusions, depreciation recapture, or federal or state tax treatment.</p>
+    <p class="footer-note">Amounts and solved prices use cents. Commission rounds to the nearest cent, with half cents rounded up. The solver gives the lowest cent-denominated price that meets the target, up to $1 billion.</p>
   </div>
 
   <script>
-    const fmtCurrency = (n) =>
-      isNaN(n) ? '—' :
-      new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n);
+    const MAX_MONEY_CENTS = 100_000_000_000;
+    const MAX_RATE_BASIS_POINTS = 10_000;
+    const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+    function parseHundredths(raw, label, { min = 0, max = MAX_MONEY_CENTS, optional = false } = {}) {
+      if (raw === '' && optional) return null;
+      if (!/^-?(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(raw)) {
+        throw new Error(`Enter ${label} with up to two decimal places.`);
+      }
+
+      const value = Math.round(Number(raw) * 100) || 0;
+      if (value < min || value > max) {
+        throw new Error(`Enter ${label} between ${min / 100} and ${max / 100}.`);
+      }
+      return value;
+    }
+
+    function calculateForSalePrice(salePrice, inputs) {
+      const { adjustedBasis, commissionRate, sellingCosts, eligibleCosts, payoff } = inputs;
+      // Integer cents and basis points keep commission rounding reproducible.
+      const commission = Math.floor((salePrice * commissionRate + 5_000) / 10_000);
+      const amountRealized = salePrice - commission - eligibleCosts;
+      const cashBeforePayoff = salePrice - commission - sellingCosts;
+      return {
+        salePrice,
+        commission,
+        amountRealized,
+        gain: amountRealized - adjustedBasis,
+        cashBeforePayoff,
+        netProceeds: cashBeforePayoff - payoff
+      };
+    }
+
+    function solveSalePrice(target, inputs) {
+      const zeroSale = calculateForSalePrice(0, inputs);
+      if (target <= zeroSale.netProceeds) return zeroSale;
+      const maximum = calculateForSalePrice(MAX_MONEY_CENTS, inputs).netProceeds;
+      if (target > maximum) {
+        throw new Error(`Target cash proceeds cannot exceed ${formatMoney(maximum)} for these inputs.`);
+      }
+
+      // Rounded commission rises by at most one cent per cent of sale price.
+      // Cash proceeds are monotonic even at 100% commission.
+      let low = 1;
+      let high = MAX_MONEY_CENTS;
+      while (low < high) {
+        const mid = Math.floor((low + high) / 2);
+        if (calculateForSalePrice(mid, inputs).netProceeds < target) {
+          low = mid + 1;
+        } else {
+          high = mid;
+        }
+      }
+      return calculateForSalePrice(low, inputs);
+    }
+
+    const element = (id) => document.getElementById(id);
+    const formatMoney = (cents) => currency.format(cents / 100);
+
+    function readInput(id, label, options) {
+      const field = element(id);
+      if (field.validity.badInput) throw new Error(`Enter a valid number for ${label}.`);
+      return parseHundredths(field.value, label, options);
+    }
 
     function getInputs() {
-      const purchasePrice = parseFloat(document.getElementById('purchasePrice').value) || 0;
-      const improvements  = parseFloat(document.getElementById('improvements').value)  || 0;
-      const depreciation  = parseFloat(document.getElementById('depreciation').value) || 0;
-      const commissionPct = (parseFloat(document.getElementById('commissionPct').value) || 0) / 100;
-      const closingCosts  = parseFloat(document.getElementById('closingCosts').value)  || 0;
-      const salePrice     = parseFloat(document.getElementById('salePrice').value)     || 0;
-      const fedCgRate     = (parseFloat(document.getElementById('fedCgPct').value)     || 0) / 100;
-      const fedRecapRate  = (parseFloat(document.getElementById('fedRecapPct').value)  || 0) / 100;
-      const stateRate     = (parseFloat(document.getElementById('statePct').value)     || 0) / 100;
-      const targetNet     = parseFloat(document.getElementById('targetNet').value)     || 0;
-
+      const optional = { optional: true };
+      const sellingCosts = readInput('sellingCosts', 'other selling costs', optional) ?? 0;
       return {
-        purchasePrice, improvements, depreciation,
-        commissionPct, closingCosts, salePrice,
-        fedCgRate, fedRecapRate, stateRate, targetNet
+        adjustedBasis: readInput('adjustedBasis', 'adjusted basis'),
+        commissionRate: readInput('commissionPct', 'commission rate (%)', {
+          max: MAX_RATE_BASIS_POINTS, optional: true
+        }) ?? 0,
+        sellingCosts,
+        eligibleCosts: readInput('eligibleCosts', 'the eligible portion of other selling costs', {
+          max: sellingCosts, optional: true
+        }) ?? 0,
+        payoff: readInput('payoff', 'debt payoff', optional) ?? 0
       };
     }
 
-    function calculateForSalePrice(S) {
-      const {
-        purchasePrice, improvements, depreciation,
-        commissionPct, closingCosts,
-        fedCgRate, fedRecapRate, stateRate, targetNet
-      } = getInputs();
-
-      const basis = purchasePrice + improvements - depreciation;
-      const gain = S - basis;
-
-      const depBase = Math.max(depreciation, 0);
-      const taxableGain = Math.max(gain - depBase, 0);
-
-      const recapTax = depBase > 0 ? depBase * fedRecapRate : 0;
-      const fedCgTax = taxableGain * fedCgRate;
-      const stateTax = gain * stateRate;
-      const commission = S * commissionPct;
-
-      const totalFees = recapTax + fedCgTax + stateTax + commission + closingCosts;
-
-      const netProceeds = S - basis - totalFees;
-
-      return {
-        basis, gain, depBase, taxableGain,
-        recapTax, fedCgTax, stateTax, commission,
-        closingCosts, totalFees, netProceeds, targetNet, salePrice: S
-      };
+    function renderResults(result, target) {
+      for (const [name, cents] of Object.entries(result)) {
+        element(name + 'Out').textContent = formatMoney(cents);
+      }
+      const diff = target === null ? null : result.netProceeds - target;
+      const row = element('diffRow');
+      row.hidden = diff === null;
+      row.classList.toggle('positive', diff !== null && diff >= 0);
+      row.classList.toggle('negative', diff !== null && diff < 0);
+      element('diffOut').textContent = diff === null ? '' : formatMoney(diff);
+      element('resultsBox').hidden = false;
     }
 
-    function renderResults(res) {
-      const box = document.getElementById('resultsBox');
-      box.style.display = 'block';
+    function clearOutput() {
+      element('resultsBox').hidden = true;
+      element('error').hidden = true;
+      element('error').textContent = '';
+    }
 
-      document.getElementById('adjBasisOut').textContent     = fmtCurrency(res.basis);
-      document.getElementById('gainOut').textContent         = fmtCurrency(res.gain);
-      document.getElementById('depBaseOut').textContent      = fmtCurrency(res.depBase);
-      document.getElementById('taxableGainOut').textContent  = fmtCurrency(res.taxableGain);
-      document.getElementById('recapTaxOut').textContent     = fmtCurrency(res.recapTax);
-      document.getElementById('fedCgTaxOut').textContent     = fmtCurrency(res.fedCgTax);
-      document.getElementById('stateTaxOut').textContent     = fmtCurrency(res.stateTax);
-      document.getElementById('commissionOut').textContent   = fmtCurrency(res.commission);
-      document.getElementById('closingOut').textContent      = fmtCurrency(res.closingCosts);
-      document.getElementById('totalFeesOut').textContent    = fmtCurrency(res.totalFees);
-      document.getElementById('netProceedsOut').textContent  = fmtCurrency(res.netProceeds);
+    function runCalculation(solve) {
+      clearOutput();
+      try {
+        const inputs = getInputs();
+        const target = readInput('targetNet', 'target cash proceeds', {
+          min: -2 * MAX_MONEY_CENTS, optional: !solve
+        });
+        const result = solve
+          ? solveSalePrice(target, inputs)
+          : calculateForSalePrice(readInput('salePrice', 'a sale price'), inputs);
 
-      const diffRow = document.getElementById('diffRow');
-      const diffEl  = document.getElementById('diffOut');
-      if (res.targetNet) {
-        const diff = res.netProceeds - res.targetNet;
-        diffEl.textContent = fmtCurrency(diff);
-        diffRow.style.display = 'flex';
-        diffRow.classList.remove('positive', 'negative');
-        diffRow.classList.add(diff >= 0 ? 'positive' : 'negative');
-      } else {
-        diffEl.textContent = '—';
-        diffRow.style.display = 'none';
+        if (solve) element('salePrice').value = (result.salePrice / 100).toFixed(2);
+        renderResults(result, target);
+      } catch (error) {
+        element('error').textContent = error.message;
+        element('error').hidden = false;
       }
     }
 
-    document.getElementById('calcBtn').addEventListener('click', () => {
-      const inputs = getInputs();
-      const res = calculateForSalePrice(inputs.salePrice);
-      renderResults(res);
+    element('calcBtn').addEventListener('click', () => runCalculation(false));
+    element('solveBtn').addEventListener('click', () => runCalculation(true));
+    element('resetBtn').addEventListener('click', () => {
+      for (const input of document.querySelectorAll('input')) input.value = '';
+      clearOutput();
     });
-
-    document.getElementById('solveBtn').addEventListener('click', () => {
-      const {
-        purchasePrice, improvements, depreciation,
-        commissionPct, closingCosts,
-        fedCgRate, fedRecapRate, stateRate, targetNet
-      } = getInputs();
-
-      if (!targetNet) {
-        alert('Please enter a target net profit before solving for a sale price.');
-        return;
-      }
-
-      const basis = purchasePrice + improvements - depreciation;
-      const depBase = Math.max(depreciation, 0);
-      const recapTaxConst = depBase > 0 ? depBase * fedRecapRate : 0;
-
-      // NetProceeds(S) = S*(1 - c - f - s) + const
-      // const = -basis - closingCosts - recapTaxConst + (basis + depBase)*fedCgRate + basis*stateRate
-      const c = commissionPct;
-      const f = fedCgRate;
-      const s = stateRate;
-
-      const denom = 1 - c - f - s;
-      if (Math.abs(denom) < 1e-6) {
-        alert('Combined commission + tax rates are too high to solve algebraically. Adjust rates.');
-        return;
-      }
-
-      const constTerm =
-        -basis - closingCosts - recapTaxConst +
-        (basis + depBase) * f +
-        basis * s;
-
-      const S = (targetNet - constTerm) / denom;
-
-      if (S <= 0) {
-        alert('These inputs lead to an unrealistic sale price. Please double-check the numbers.');
-        return;
-}
-
-
-      document.getElementById('salePrice').value = S.toFixed(0);
-
-      const res = calculateForSalePrice(S);
-      renderResults(res);
-    });
-    document.getElementById('resetBtn').addEventListener('click', () => {
-  const ids = [
-    'purchasePrice', 'improvements', 'depreciation',
-    'commissionPct', 'closingCosts', 'salePrice',
-    'fedCgPct', 'fedRecapPct', 'statePct', 'targetNet'
-  ];
-
-  ids.forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-
-    // restore defaults for some fields if you want:
-    if (id === 'fedCgPct') el.value = 15;
-    else if (id === 'fedRecapPct') el.value = 25;
-    else el.value = '';
-  });
-
-  // hide results
-  document.getElementById('resultsBox').style.display = 'none';
-});
-
+    document.querySelector('.grid').addEventListener('input', clearOutput);
   </script>
 </body>
 </html>
